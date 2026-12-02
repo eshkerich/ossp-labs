@@ -14,34 +14,67 @@
 2. Скомпилируйте программу:
    ```bash
    gcc main.c -o main.exe -O2
+   ```
 3. Запустите программу:
    ```bash
    ./main.exe 4 или ./main.exe 32
-
+   ```
+## Архитектура
 
 ```mermaid
-graph LR
-    G[Generator] -->|Push| Q1((Queue 1<br>Cap: 4/32))
-    Q1 -->|Pop| S1_1[Stage 1.1]
-    Q1 -->|Pop| S1_2[Stage 1.2]
+graph TD
+    subgraph System ["Многоступенчатая система массового обслуживания"]
+        Gen["Generator<br/>(1 поток)"]
+        
+        Q1[("Queue 1<br/>FIFO<br/>Cap: 4/32")]
+        Q2[("Queue 2<br/>FIFO<br/>Cap: 4/32")]
+        Q3[("Queue 3<br/>FIFO<br/>Cap: 4/32")]
+        Q4[("Queue 4<br/>FIFO<br/>Cap: 4/32")]
+        
+        subgraph Stage1 ["Ступень 1"]
+            W11["Worker 1.1"]
+            W12["Worker 1.2"]
+        end
+        
+        subgraph Stage2 ["Ступень 2"]
+            W21["Worker 2.1"]
+            W22["Worker 2.2"]
+        end
+        
+        subgraph Stage3 ["Ступень 3"]
+            W31["Worker 3.1"]
+            W32["Worker 3.2"]
+        end
+        
+        Col["Collector<br/>(1 поток)"]
+        
+        Gen -->|Push| Q1
+        Q1 -->|Pop| W11
+        Q1 -->|Pop| W12
+        
+        W11 -->|Push| Q2
+        W12 -->|Push| Q2
+        
+        Q2 -->|Pop| W21
+        Q2 -->|Pop| W22
+        
+        W21 -->|Push| Q3
+        W22 -->|Push| Q3
+        
+        Q3 -->|Pop| W31
+        Q3 -->|Pop| W32
+        
+        W31 -->|Push| Q4
+        W32 -->|Push| Q4
+        
+        Q4 -->|Pop| Col
+    end
     
-    S1_1 -->|Push| Q2((Queue 2<br>Cap: 4/32))
-    S1_2 -->|Push| Q2
+    classDef queue fill:#e1f5fe,stroke:#03a9f4,stroke-width:2px,color:#000;
+    classDef worker fill:#f3e5f5,stroke:#9c27b0,stroke-width:2px,color:#000;
+    classDef io fill:#e8f5e9,stroke:#4caf50,stroke-width:2px,color:#000;
     
-    Q2 -->|Pop| S2_1[Stage 2.1]
-    Q2 -->|Pop| S2_2[Stage 2.2]
-    
-    S2_1 -->|Push| Q3((Queue 3<br>Cap: 4/32))
-    S2_2 -->|Push| Q3
-    
-    Q3 -->|Pop| S3_1[Stage 3.1]
-    Q3 -->|Pop| S3_2[Stage 3.2]
-    
-    S3_1 -->|Push| Q4((Queue 4<br>Cap: 4/32))
-    S3_2 -->|Push| Q4
-    
-    Q4 -->|Pop| C[Collector]
-
-    classDef queue fill:#f9f,stroke:#333,stroke-width:2px;
     class Q1,Q2,Q3,Q4 queue;
+    class W11,W12,W21,W22,W31,W32 worker;
+    class Gen,Col io;
 ```
