@@ -2,6 +2,7 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
+#include <mmsystem.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,6 +10,7 @@
 #include "../common/protocol.h"
 
 #pragma comment(lib, "ws2_32.lib")
+#pragma comment(lib, "winmm.lib")
 
 int send_all(SOCKET sock, const char* buf, int len) {
     int total = 0;
@@ -49,6 +51,10 @@ int compare_int32(const void* a, const void* b) {
 
 DWORD WINAPI client_thread(LPVOID lpParam) {
     SOCKET client_sock = (SOCKET)lpParam;
+    
+    int flag = 1;
+    setsockopt(client_sock, IPPROTO_TCP, TCP_NODELAY, (char*)&flag, sizeof(int));
+
     struct sockaddr_in client_addr;
     int addr_len = sizeof(client_addr);
     getpeername(client_sock, (struct sockaddr*)&client_addr, &addr_len);
@@ -63,23 +69,13 @@ DWORD WINAPI client_thread(LPVOID lpParam) {
         if (res <= 0) break; 
 
         uint32_t payload_len = ntohl(net_len);
-        if (payload_len > sizeof(Payload)) {
-            log_event("SERVER", 0, client_ip, client_port, "RECV", 0, "ERR_TOO_LARGE");
-            break;
-        }
+        if (payload_len > sizeof(Payload)) break;
 
         Payload* req = (Payload*)calloc(1, sizeof(Payload));
         res = recv_all(client_sock, (char*)req, payload_len);
-        if (res <= 0) {
-            free(req);
-            break;
-        }
+        if (res <= 0) { free(req); break; }
 
-        if (req->type != MSG_TYPE_REQUEST) {
-            log_event("SERVER", 0, client_ip, client_port, "RECV", ntohl(req->request_id), "ERR_INVALID_TYPE");
-            free(req);
-            continue;
-        }
+        if (req->type != MSG_TYPE_REQUEST) { free(req); continue; }
 
         uint32_t req_id = ntohl(req->request_id);
         uint32_t size = ntohl(req->array_size);
@@ -93,12 +89,15 @@ DWORD WINAPI client_thread(LPVOID lpParam) {
         if (size > MAX_ARRAY_SIZE) {
             resp->type = MSG_TYPE_ERROR;
             strcpy(resp->error_message, "Array size exceeds maximum limit");
-            log_event("SERVER", 0, client_ip, client_port, "PROCESS", req_id, "ERR_SIZE");
         } else {
             resp->array_size = req->array_size;
             for (uint32_t i = 0; i < size; i++) {
                 resp->array[i] = ntohl(req->array[i]);
             }
+
+            LARGE_INTEGER freq, start, end;
+            QueryPerformanceFrequency(&freq);
+            QueryPerformanceCounter(&start);
 
             qsort(resp->array, size, sizeof(int32_t), compare_int32);
 
@@ -111,10 +110,12 @@ DWORD WINAPI client_thread(LPVOID lpParam) {
             }
             resp->duplicate_count = htonl(dup_count);
 
+            QueryPerformanceCounter(&end);
+            resp->server_process_time_us = htonl((uint32_t)((end.QuadPart - start.QuadPart) * 1000000 / freq.QuadPart));
+
             for (uint32_t i = 0; i < size; i++) {
                 resp->array[i] = htonl(resp->array[i]);
             }
-            log_event("SERVER", 0, client_ip, client_port, "PROCESS", req_id, "OK");
         }
 
         uint32_t resp_size = offsetof(Payload, array);
@@ -138,6 +139,7 @@ DWORD WINAPI client_thread(LPVOID lpParam) {
 }
 
 int main(int argc, char* argv[]) {
+    timeBeginPeriod(1);
     int port = 20016;
     const char* host = "127.0.0.1";
     
@@ -171,5 +173,6 @@ int main(int argc, char* argv[]) {
 
     closesocket(listen_sock);
     WSACleanup();
+    timeEndPeriod(1);
     return 0;
 }
