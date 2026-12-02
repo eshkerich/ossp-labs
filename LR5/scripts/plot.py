@@ -10,21 +10,23 @@ if not os.path.exists(diagram_dir):
     os.makedirs(diagram_dir)
 
 if not os.path.exists(csv_path):
-    print(f"Файл {csv_path} не найден. Сначала запустите эксперименты.")
+    print(f"File {csv_path} not found.")
     exit()
 
-df = pd.read_csv(csv_path, names=['size', 'time'])
-
+df = pd.read_csv(csv_path, names=['size', 'total_time', 'server_time'])
 avg_df = df.groupby('size').mean().reset_index()
 
-plt.figure(figsize=(10, 6))
-plt.plot(avg_df['size'], avg_df['time'], marker='o', linestyle='-', color='b', label='Среднее время')
-plt.title('Зависимость времени сортировки от размера массива (TCP)')
-plt.xlabel('Размер массива (элементов)')
-plt.ylabel('Время выполнения (мс)')
-plt.grid(True)
+plt.figure(figsize=(12, 6))
+plt.plot(avg_df['size'], avg_df['total_time'], marker='o', linestyle='-', color='r', label='Total Time (RTT + Sort)')
+plt.plot(avg_df['size'], avg_df['server_time'], marker='s', linestyle='-', color='b', label='Server Sort Time')
+
+plt.title('Network Delay vs Server Computation Time')
+plt.xlabel('Array Size (elements)')
+plt.ylabel('Time (ms)')
+plt.yscale('log')
+plt.grid(True, which="both", ls="--")
 plt.legend()
 
 output_img = os.path.join(diagram_dir, 'time_vs_size.png')
 plt.savefig(output_img)
-print(f"График сохранен в {output_img}")
+print(f"Plot saved to {output_img}")
