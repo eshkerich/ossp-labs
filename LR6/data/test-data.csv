@@ -1,0 +1,10 @@
+Load_Mode,Measurement,Memory_MB,Threads,Uptime_Sec
+Low,1,6.5,4,2
+Low,2,6.6,4,4
+Low,3,6.7,4,6
+Medium,1,55.2,6,2
+Medium,2,55.4,6,4
+Medium,3,55.1,6,6
+High,1,105.8,8,2
+High,2,106.2,8,4
+High,3,105.5,8,6
