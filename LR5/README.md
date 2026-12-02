@@ -9,3 +9,16 @@
 - Компилятор: GCC (MinGW) или MSVC
 - Библиотека: `ws2_32.lib` (Winsock2)
 - Python 3.x (для построения графиков)
+
+## Сборка
+```bash
+gcc src/server/main.c -o server.exe -lws2_32
+gcc src/client/main.c -o client.exe -lws2_32
+```
+## Запуск
+```bash
+server.exe --host 127.0.0.1 --port 20016
+client.exe --host 127.0.0.1 --port 20016 --size 1000 --id 16
+```
+## Протокол прикладного уровня
+Формат TCP-фрейма: Payload содержит структуру Payload, описанную в src/common/protocol.h, включающую тип сообщения, request_id, размер массива, сам массив, счетчик дубликатов и текст ошибки.
