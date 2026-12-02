@@ -18,8 +18,9 @@ typedef struct {
     uint32_t request_id;    
     uint32_t array_size;    
     uint32_t duplicate_count; 
+    uint32_t server_process_time_us; 
     char error_message[ERROR_MSG_SIZE]; 
-    int32_t array[MAX_ARRAY_SIZE];
+    int32_t array[MAX_ARRAY_SIZE]; 
 } Payload;
 
 #pragma pack(pop)
