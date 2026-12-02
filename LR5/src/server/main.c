@@ -60,7 +60,7 @@ DWORD WINAPI client_thread(LPVOID lpParam) {
     while (1) {
         uint32_t net_len;
         int res = recv_all(client_sock, (char*)&net_len, 4);
-        if (res <= 0) break;
+        if (res <= 0) break; 
 
         uint32_t payload_len = ntohl(net_len);
         if (payload_len > sizeof(Payload)) {
@@ -68,7 +68,7 @@ DWORD WINAPI client_thread(LPVOID lpParam) {
             break;
         }
 
-        Payload* req = (Payload*)malloc(sizeof(Payload));
+        Payload* req = (Payload*)calloc(1, sizeof(Payload));
         res = recv_all(client_sock, (char*)req, payload_len);
         if (res <= 0) {
             free(req);
@@ -117,9 +117,10 @@ DWORD WINAPI client_thread(LPVOID lpParam) {
             log_event("SERVER", 0, client_ip, client_port, "PROCESS", req_id, "OK");
         }
 
-        uint32_t resp_size = (resp->type == MSG_TYPE_ERROR) ? 
-            offsetof(Payload, error_message) + strlen(resp->error_message) + 1 : 
-            offsetof(Payload, duplicate_count) + sizeof(uint32_t) + (size * sizeof(int32_t));
+        uint32_t resp_size = offsetof(Payload, array);
+        if (resp->type == MSG_TYPE_RESPONSE) {
+            resp_size += (size * sizeof(int32_t));
+        }
         
         uint32_t net_resp_size = htonl(resp_size);
         send_all(client_sock, (char*)&net_resp_size, 4);
@@ -146,36 +147,16 @@ int main(int argc, char* argv[]) {
     }
 
     WSADATA wsaData;
-    if (WSAStartup(MAKEWORD(2, 2), &wsaData) != 0) {
-        printf("WSAStartup failed.\n");
-        return 1;
-    }
+    if (WSAStartup(MAKEWORD(2, 2), &wsaData) != 0) return 1;
 
     SOCKET listen_sock = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
-    if (listen_sock == INVALID_SOCKET) {
-        printf("Socket creation failed: %d\n", WSAGetLastError());
-        WSACleanup();
-        return 1;
-    }
-
     struct sockaddr_in server_addr;
     server_addr.sin_family = AF_INET;
     server_addr.sin_port = htons(port);
     inet_pton(AF_INET, host, &server_addr.sin_addr);
 
-    if (bind(listen_sock, (struct sockaddr*)&server_addr, sizeof(server_addr)) == SOCKET_ERROR) {
-        printf("Bind failed: %d\n", WSAGetLastError());
-        closesocket(listen_sock);
-        WSACleanup();
-        return 1;
-    }
-
-    if (listen(listen_sock, SOMAXCONN) == SOCKET_ERROR) {
-        printf("Listen failed: %d\n", WSAGetLastError());
-        closesocket(listen_sock);
-        WSACleanup();
-        return 1;
-    }
+    if (bind(listen_sock, (struct sockaddr*)&server_addr, sizeof(server_addr)) == SOCKET_ERROR) return 1;
+    if (listen(listen_sock, SOMAXCONN) == SOCKET_ERROR) return 1;
 
     log_event("SERVER", 0, host, port, "SERVER_START", 0, "OK");
 
@@ -185,7 +166,6 @@ int main(int argc, char* argv[]) {
         
         DWORD timeout = 5000;
         setsockopt(client_sock, SOL_SOCKET, SO_RCVTIMEO, (const char*)&timeout, sizeof(timeout));
-
         CreateThread(NULL, 0, client_thread, (LPVOID)client_sock, 0, NULL);
     }
 
